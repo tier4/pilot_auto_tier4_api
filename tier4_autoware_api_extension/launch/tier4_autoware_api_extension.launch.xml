@@ -17,6 +17,7 @@
     <autoware_node pkg="tier4_autoware_api_extension" exec="interior_light_node" name="interior_light" target="$(var target)"/>
     <autoware_node pkg="tier4_autoware_api_extension" exec="route_distance_node" name="route_distance" target="$(var target)"/>
     <autoware_node pkg="tier4_autoware_api_extension" exec="traffic_light_node" name="traffic_light" target="$(var target)"/>
+    <autoware_node pkg="tier4_autoware_api_extension" exec="hazard_alert_node" name="hazard_alert" target="$(var target)"/>
     <autoware_node pkg="tier4_autoware_api_extension" exec="velocity_limit_node" name="velocity_limit" target="$(var target)"/>
 
     <autoware_node pkg="tier4_autoware_api_extension" exec="planning_factor_node" name="planning_factor" target="$(var target)">
