@@ -11,16 +11,14 @@
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
   <depend>autoware_adapi_v1_msgs</depend>
-  <depend>autoware_control_msgs</depend>
-  <depend>autoware_qos_utils</depend>
   <depend>autoware_system_msgs</depend>
-  <depend>autoware_vehicle_msgs</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>tier4_external_api_msgs</depend>
 
+  <exec_depend>autoware_agnocast_wrapper</exec_depend>
   <exec_depend>autoware_internal_debug_msgs</exec_depend>
-  <exec_depend>topic_tools</exec_depend>
+  <exec_depend>autoware_topic_relay_controller</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>
