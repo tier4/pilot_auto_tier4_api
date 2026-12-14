@@ -41,11 +41,17 @@ private:
   using Odometry = nav_msgs::msg::Odometry;
 
   void on_map(const LaneletMapBin & msg);
+  void on_timer();
 
+  AUTOWARE_TIMER_PTR timer_;
   AUTOWARE_SUBSCRIPTION_PTR(LaneletMapBin) sub_map_;
   autoware::agnocast_wrapper::polling::PollingSubscriber<Odometry>::SharedPtr sub_kinematic_state_;
   lanelet::LaneletMapConstPtr map_;
   std::unique_ptr<PoseLaneCandidates> pose_lane_candidates_;
+
+  double xy_distance_;
+  double z_distance_;
+  double yaw_angle_;
 };
 
 }  // namespace tier4_lanelet_api

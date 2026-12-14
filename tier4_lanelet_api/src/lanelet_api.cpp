@@ -17,6 +17,7 @@
 #include <autoware/lanelet2_utils/conversion.hpp>
 
 #include <memory>
+#include <string>
 
 namespace tier4_lanelet_api
 {
@@ -25,18 +26,50 @@ LaneletApi::LaneletApi(const rclcpp::NodeOptions & options) : Node("lanelet_api"
 {
   using std::placeholders::_1;
 
+  const auto rate = declare_parameter<double>("rate");
+  xy_distance_ = declare_parameter<double>("pose_lane_candidates.xy_distance");
+  z_distance_ = declare_parameter<double>("pose_lane_candidates.z_distance");
+  yaw_angle_ = declare_parameter<double>("pose_lane_candidates.yaw_angle");
+
   sub_map_ = create_subscription<LaneletMapBin>(
     "/map/vector_map", rclcpp::QoS(1).transient_local(), std::bind(&LaneletApi::on_map, this, _1));
   sub_kinematic_state_ = autoware::agnocast_wrapper::polling::create_polling_subscriber<Odometry>(
     this, "/localization/kinematic_state", rclcpp::QoS(1));
 
   map_ = nullptr;
+
+  const auto period = rclcpp::Rate(rate).period();
+  timer_ =
+    autoware::agnocast_wrapper::create_timer(this, get_clock(), period, [this]() { on_timer(); });
 }
 
 void LaneletApi::on_map(const LaneletMapBin & msg)
 {
   map_ = autoware::experimental::lanelet2_utils::from_autoware_map_msgs(msg);
   pose_lane_candidates_ = std::make_unique<PoseLaneCandidates>(map_);
+}
+
+void LaneletApi::on_timer()
+{
+  if (!pose_lane_candidates_) {
+    RCLCPP_INFO(get_logger(), "map is not received");
+    return;
+  }
+
+  const auto kinematic_state = sub_kinematic_state_->take_data();
+  if (!kinematic_state) {
+    RCLCPP_INFO(get_logger(), "kinematic state is not received");
+    return;
+  }
+
+  const auto lanelets = pose_lane_candidates_->find_lanelets(
+    kinematic_state->pose.pose, xy_distance_, z_distance_, yaw_angle_);
+
+  std::string ids;
+  for (const auto & lanelet : lanelets) {
+    ids += (ids.empty() ? "" : ", ") + std::to_string(lanelet.id());
+  }
+  RCLCPP_INFO(get_logger(), "pose lane candidates: [%s]", ids.c_str());
 }
 
 }  // namespace tier4_lanelet_api

@@ -1,0 +1,7 @@
+/**:
+  ros__parameters:
+    rate: 2.0
+    pose_lane_candidates:
+      xy_distance: 0.0 # [m]
+      z_distance: 1.5 # [m]
+      yaw_angle: 0.785398 # [rad]

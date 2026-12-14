@@ -23,4 +23,4 @@ if(BUILD_TESTING)
   target_include_directories(gtest_${PROJECT_NAME} PRIVATE src)
 endif()
 
-ament_auto_package(INSTALL_TO_SHARE launch)
+ament_auto_package(INSTALL_TO_SHARE config launch)
