@@ -18,6 +18,10 @@
 #include <autoware/agnocast_wrapper/node.hpp>
 #include <rclcpp/rclcpp.hpp>
 
+#include <autoware_map_msgs/msg/lanelet_map_bin.hpp>
+
+#include <lanelet2_core/LaneletMap.h>
+
 namespace tier4_lanelet_api
 {
 
@@ -25,6 +29,14 @@ class LaneletApi : public autoware::agnocast_wrapper::Node
 {
 public:
   explicit LaneletApi(const rclcpp::NodeOptions & options);
+
+private:
+  using LaneletMapBin = autoware_map_msgs::msg::LaneletMapBin;
+
+  void on_map(const LaneletMapBin & msg);
+
+  AUTOWARE_SUBSCRIPTION_PTR(LaneletMapBin) sub_map_;
+  lanelet::LaneletMapConstPtr map_;
 };
 
 }  // namespace tier4_lanelet_api

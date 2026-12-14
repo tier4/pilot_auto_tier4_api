@@ -6,6 +6,7 @@ autoware_package()
 
 ament_auto_add_library(${PROJECT_NAME} SHARED
   src/lanelet_api.cpp
+  src/pose_lane_candidates.cpp
 )
 
 autoware_agnocast_wrapper_register_node(${PROJECT_NAME}
@@ -14,5 +15,12 @@ autoware_agnocast_wrapper_register_node(${PROJECT_NAME}
   ROS2_EXECUTOR SingleThreadedExecutor
   AGNOCAST_EXECUTOR AgnocastOnlyCallbackIsolatedExecutor
 )
+
+if(BUILD_TESTING)
+  ament_auto_add_gtest(gtest_${PROJECT_NAME}
+    test/test_pose_lane_candidates.cpp
+  )
+  target_include_directories(gtest_${PROJECT_NAME} PRIVATE src)
+endif()
 
 ament_auto_package(INSTALL_TO_SHARE launch)

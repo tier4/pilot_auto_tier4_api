@@ -1,0 +1,124 @@
+// Copyright 2026 TIER IV, Inc.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#include "pose_lane_candidates.hpp"
+
+#include <autoware_utils_math/normalization.hpp>
+
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+
+#include <boost/geometry/algorithms/distance.hpp>
+
+#include <lanelet2_core/geometry/BoundingBox.h>
+#include <lanelet2_core/geometry/Lanelet.h>
+#include <tf2/utils.h>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <optional>
+
+namespace tier4_lanelet_api
+{
+
+namespace
+{
+
+struct ClosestPoint
+{
+  lanelet::BasicPoint3d point;  // Closest point on the line string (2D projection, z interpolated).
+  double yaw;                   // Direction of the segment containing the closest point.
+  double distance;              // 2D distance from the query point.
+};
+
+std::optional<ClosestPoint> find_closest_point(
+  const lanelet::ConstLineString3d & line, const lanelet::BasicPoint2d & query)
+{
+  std::optional<ClosestPoint> result;
+  for (size_t i = 1; i < line.size(); ++i) {
+    const lanelet::BasicPoint3d p0 = line[i - 1].basicPoint();
+    const lanelet::BasicPoint3d p1 = line[i].basicPoint();
+    const lanelet::BasicPoint2d d = p1.head<2>() - p0.head<2>();
+    const double length2 = d.squaredNorm();
+    if (length2 <= 0.0) continue;
+
+    const double t = std::clamp((query - p0.head<2>()).dot(d) / length2, 0.0, 1.0);
+    const lanelet::BasicPoint3d point = p0 + t * (p1 - p0);
+    const double distance = (query - point.head<2>()).norm();
+    if (!result || distance < result->distance) {
+      result = ClosestPoint{point, std::atan2(d.y(), d.x()), distance};
+    }
+  }
+  return result;
+}
+
+std::optional<double> calc_lanelet_height(
+  const lanelet::ConstLanelet & lanelet, const lanelet::BasicPoint2d & query)
+{
+  // Interpolate the heights of the left and right bounds by the distances to them.
+  const auto l = find_closest_point(lanelet.leftBound(), query);
+  const auto r = find_closest_point(lanelet.rightBound(), query);
+  if (!l || !r) return std::nullopt;
+
+  const double sum = l->distance + r->distance;
+  if (sum <= 0.0) return l->point.z();
+  return (l->point.z() * r->distance + r->point.z() * l->distance) / sum;
+}
+
+std::optional<double> calc_lanelet_yaw(
+  const lanelet::ConstLanelet & lanelet, const lanelet::BasicPoint2d & query)
+{
+  const auto c = find_closest_point(lanelet.centerline(), query);
+  if (!c) return std::nullopt;
+  return c->yaw;
+}
+
+}  // namespace
+
+PoseLaneCandidates::PoseLaneCandidates(const lanelet::LaneletMapConstPtr & map) : map_(map)
+{
+}
+
+lanelet::ConstLanelets PoseLaneCandidates::find_lanelets(
+  const geometry_msgs::msg::Pose & pose, double xy_distance, double z_distance,
+  double yaw_angle) const
+{
+  const lanelet::BasicPoint2d point(pose.position.x, pose.position.y);
+  const lanelet::BasicPoint2d offset(xy_distance, xy_distance);
+  const lanelet::BoundingBox2d bbox(point - offset, point + offset);
+  const double pose_yaw = tf2::getYaw(pose.orientation);
+
+  lanelet::ConstLanelets result;
+  for (const auto & lanelet : map_->laneletLayer.search(bbox)) {
+    // Check the distance in the XY plane. The distance is zero if the point is inside.
+    const auto polygon = lanelet.polygon2d().basicPolygon();
+    if (xy_distance < boost::geometry::distance(point, polygon)) continue;
+
+    // Check the distance in the Z direction.
+    const auto lanelet_height = calc_lanelet_height(lanelet, point);
+    if (!lanelet_height) continue;
+    if (z_distance < std::abs(*lanelet_height - pose.position.z)) continue;
+
+    // Check the angle in the XY plane.
+    const auto lanelet_yaw = calc_lanelet_yaw(lanelet, point);
+    if (!lanelet_yaw) continue;
+    const auto yaw_diff = autoware_utils_math::normalize_radian(*lanelet_yaw - pose_yaw);
+    if (yaw_angle < std::abs(yaw_diff)) continue;
+
+    result.push_back(lanelet);
+  }
+  return result;
+}
+
+}  // namespace tier4_lanelet_api

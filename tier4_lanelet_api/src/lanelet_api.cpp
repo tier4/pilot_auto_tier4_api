@@ -14,12 +14,24 @@
 
 #include "lanelet_api.hpp"
 
+#include <autoware/lanelet2_utils/conversion.hpp>
+
 namespace tier4_lanelet_api
 {
 
-LaneletApi::LaneletApi(const rclcpp::NodeOptions & options)
-: Node("lanelet_api", options)
+LaneletApi::LaneletApi(const rclcpp::NodeOptions & options) : Node("lanelet_api", options)
 {
+  using std::placeholders::_1;
+
+  sub_map_ = create_subscription<LaneletMapBin>(
+    "/map/vector_map", rclcpp::QoS(1).transient_local(), std::bind(&LaneletApi::on_map, this, _1));
+
+  map_ = nullptr;
+}
+
+void LaneletApi::on_map(const LaneletMapBin & msg)
+{
+  map_ = autoware::experimental::lanelet2_utils::from_autoware_map_msgs(msg);
 }
 
 }  // namespace tier4_lanelet_api
