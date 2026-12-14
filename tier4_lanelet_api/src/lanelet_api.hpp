@@ -15,12 +15,18 @@
 #ifndef LANELET_API_HPP_
 #define LANELET_API_HPP_
 
+#include "pose_lane_candidates.hpp"
+
 #include <autoware/agnocast_wrapper/node.hpp>
+#include <autoware/agnocast_wrapper/polling_subscriber.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <autoware_map_msgs/msg/lanelet_map_bin.hpp>
+#include <nav_msgs/msg/odometry.hpp>
 
 #include <lanelet2_core/LaneletMap.h>
+
+#include <memory>
 
 namespace tier4_lanelet_api
 {
@@ -32,11 +38,14 @@ public:
 
 private:
   using LaneletMapBin = autoware_map_msgs::msg::LaneletMapBin;
+  using Odometry = nav_msgs::msg::Odometry;
 
   void on_map(const LaneletMapBin & msg);
 
   AUTOWARE_SUBSCRIPTION_PTR(LaneletMapBin) sub_map_;
+  autoware::agnocast_wrapper::polling::PollingSubscriber<Odometry>::SharedPtr sub_kinematic_state_;
   lanelet::LaneletMapConstPtr map_;
+  std::unique_ptr<PoseLaneCandidates> pose_lane_candidates_;
 };
 
 }  // namespace tier4_lanelet_api

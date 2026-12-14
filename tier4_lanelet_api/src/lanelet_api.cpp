@@ -16,6 +16,8 @@
 
 #include <autoware/lanelet2_utils/conversion.hpp>
 
+#include <memory>
+
 namespace tier4_lanelet_api
 {
 
@@ -25,6 +27,8 @@ LaneletApi::LaneletApi(const rclcpp::NodeOptions & options) : Node("lanelet_api"
 
   sub_map_ = create_subscription<LaneletMapBin>(
     "/map/vector_map", rclcpp::QoS(1).transient_local(), std::bind(&LaneletApi::on_map, this, _1));
+  sub_kinematic_state_ = autoware::agnocast_wrapper::polling::create_polling_subscriber<Odometry>(
+    this, "/localization/kinematic_state", rclcpp::QoS(1));
 
   map_ = nullptr;
 }
@@ -32,6 +36,7 @@ LaneletApi::LaneletApi(const rclcpp::NodeOptions & options) : Node("lanelet_api"
 void LaneletApi::on_map(const LaneletMapBin & msg)
 {
   map_ = autoware::experimental::lanelet2_utils::from_autoware_map_msgs(msg);
+  pose_lane_candidates_ = std::make_unique<PoseLaneCandidates>(map_);
 }
 
 }  // namespace tier4_lanelet_api
