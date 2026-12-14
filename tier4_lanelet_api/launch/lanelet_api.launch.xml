@@ -1,0 +1,3 @@
+<launch>
+  <autoware_node pkg="tier4_lanelet_api" exec="lanelet_api_node" name="lanelet_api"/>
+</launch>
