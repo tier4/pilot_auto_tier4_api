@@ -1,0 +1,7 @@
+<launch>
+  <arg name="param_file" default="$(find-pkg-share tier4_lanelet_api)/config/lanelet_api.param.yaml"/>
+
+  <autoware_node pkg="tier4_lanelet_api" exec="lanelet_api_node" name="lanelet_api">
+    <param from="$(var param_file)"/>
+  </autoware_node>
+</launch>
