@@ -39,7 +39,10 @@ public:
   explicit PoseLaneCandidates(const lanelet::LaneletMapConstPtr & map);
 
   /**
-   * @brief Find lanelets that match the pose within the given thresholds.
+   * @brief Find road lanelets that match the pose within the given thresholds.
+   * @details If a road shoulder matches, the roads that share the bound with it are returned
+   * instead. The distance and angle are calculated from the returned lanelet. Each lanelet appears
+   * only once.
    * @param pose Reference pose.
    * @param xy_distance Max 2D distance [m] from the pose to the lanelet polygon (0 means inside).
    * @param z_distance Max height difference [m] between the pose and the lanelet at the pose.
@@ -59,6 +62,8 @@ public:
   static LaneletCandidates sort_lanelets(LaneletCandidates candidates, double yaw_weight);
 
 private:
+  lanelet::ConstLanelets find_adjacent_roads(const lanelet::ConstLanelet & shoulder) const;
+
   lanelet::LaneletMapConstPtr map_;
 };
 

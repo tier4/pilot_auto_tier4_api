@@ -74,23 +74,33 @@ LaneletCandidate make_candidate(lanelet::Id id, double distance, double angle)
   return LaneletCandidate{lanelet::Lanelet(id), distance, angle};
 }
 
-// The pose on the road shoulder 48, which is adjacent to the road 1124.
+// The pose on the road shoulder 48, which shares the bound with the road 1124.
 constexpr double x = 188.5;
 constexpr double y = 456.0;
 constexpr double z = 100.0;
 constexpr double yaw = M_PI_2;
+constexpr double road_x = 192.0;  // The pose on the road 1124.
 constexpr lanelet::Id shoulder_id = 48;
 constexpr lanelet::Id road_id = 1124;
 constexpr double deg45 = M_PI_4;
 
 }  // namespace
 
-TEST(PoseLaneCandidates, InsideLanelet)
+TEST(PoseLaneCandidates, InsideRoad)
 {
   const PoseLaneCandidates candidates(load_map());
   const auto ids =
+    to_sorted_ids(candidates.find_lanelets(make_pose(road_x, y, z, yaw), 0.0, 1.5, deg45));
+  EXPECT_EQ(ids, std::vector<lanelet::Id>{road_id});
+}
+
+TEST(PoseLaneCandidates, InsideShoulder)
+{
+  // The shoulder itself is not a candidate, but the adjacent road is.
+  const PoseLaneCandidates candidates(load_map());
+  const auto ids =
     to_sorted_ids(candidates.find_lanelets(make_pose(x, y, z, yaw), 0.0, 1.5, deg45));
-  EXPECT_EQ(ids, std::vector<lanelet::Id>{shoulder_id});
+  EXPECT_EQ(ids, std::vector<lanelet::Id>{road_id});
 }
 
 TEST(PoseLaneCandidates, OppositeDirection)
@@ -112,31 +122,34 @@ TEST(PoseLaneCandidates, HeightDifference)
     to_sorted_ids(candidates.find_lanelets(make_pose(x, y, z + 1.0, yaw), 0.0, 1.5, deg45));
   EXPECT_TRUE(above.empty());
   EXPECT_TRUE(below.empty());
-  EXPECT_EQ(close, std::vector<lanelet::Id>{shoulder_id});
+  EXPECT_EQ(close, std::vector<lanelet::Id>{road_id});
 }
 
-TEST(PoseLaneCandidates, NearbyLanelet)
+TEST(PoseLaneCandidates, NoDuplicates)
 {
+  // The road 1124 matches both directly and via the shoulder 48, but appears only once.
   const PoseLaneCandidates candidates(load_map());
   const auto ids =
     to_sorted_ids(candidates.find_lanelets(make_pose(x, y, z, yaw), 5.0, 1.5, deg45));
-  EXPECT_NE(std::find(ids.begin(), ids.end(), shoulder_id), ids.end());
-  EXPECT_NE(std::find(ids.begin(), ids.end(), road_id), ids.end());
+  EXPECT_EQ(std::count(ids.begin(), ids.end(), road_id), 1);
+  EXPECT_EQ(std::count(ids.begin(), ids.end(), shoulder_id), 0);
+  EXPECT_EQ(std::adjacent_find(ids.begin(), ids.end()), ids.end());
 }
 
 TEST(PoseLaneCandidates, DistanceAndAngle)
 {
   const PoseLaneCandidates candidates(load_map());
-  const auto result = candidates.find_lanelets(make_pose(x, y, z, yaw + 0.1), 5.0, 1.5, deg45);
-  const auto shoulder = std::find_if(
-    result.begin(), result.end(), [](const auto & c) { return c.lanelet.id() == shoulder_id; });
-  const auto road = std::find_if(
-    result.begin(), result.end(), [](const auto & c) { return c.lanelet.id() == road_id; });
-  ASSERT_NE(shoulder, result.end());
-  ASSERT_NE(road, result.end());
-  EXPECT_LT(shoulder->distance, road->distance);
-  EXPECT_NEAR(shoulder->angle, 0.1, 0.05);
-  EXPECT_GE(road->angle, 0.0);
+  const auto road = candidates.find_lanelets(make_pose(road_x, y, z, yaw + 0.1), 0.0, 1.5, deg45);
+  ASSERT_EQ(road.size(), 1u);
+  EXPECT_LT(road[0].distance, 1.0);
+  EXPECT_NEAR(road[0].angle, 0.1, 0.05);
+
+  // The values of the candidate via the shoulder are calculated from the adjacent road.
+  const auto shoulder = candidates.find_lanelets(make_pose(x, y, z, yaw + 0.1), 0.0, 1.5, deg45);
+  ASSERT_EQ(shoulder.size(), 1u);
+  EXPECT_EQ(shoulder[0].lanelet.id(), road_id);
+  EXPECT_NEAR(shoulder[0].distance, road[0].distance + (road_x - x), 0.5);
+  EXPECT_NEAR(shoulder[0].angle, road[0].angle, 0.05);
 }
 
 TEST(PoseLaneCandidates, SortByScore)
@@ -146,12 +159,12 @@ TEST(PoseLaneCandidates, SortByScore)
     make_candidate(2, 0.2, 0.5),  // score 0.7
     make_candidate(3, 0.5, 0.0),  // score 0.5
   };
-  EXPECT_EQ(
-    to_ids(PoseLaneCandidates::sort_lanelets(input, 1.0)), (std::vector<lanelet::Id>{3, 2, 1}));
-  EXPECT_EQ(
-    to_ids(PoseLaneCandidates::sort_lanelets(input, 0.0)), (std::vector<lanelet::Id>{2, 3, 1}));
-  EXPECT_EQ(
-    to_ids(PoseLaneCandidates::sort_lanelets(input, 2.0)), (std::vector<lanelet::Id>{3, 1, 2}));
+  const auto sort = [&input](double weight) {
+    return to_ids(PoseLaneCandidates::sort_lanelets(input, weight));
+  };
+  EXPECT_EQ(sort(1.0), (std::vector<lanelet::Id>{3, 2, 1}));
+  EXPECT_EQ(sort(0.0), (std::vector<lanelet::Id>{2, 3, 1}));
+  EXPECT_EQ(sort(2.0), (std::vector<lanelet::Id>{3, 1, 2}));
 }
 
 TEST(PoseLaneCandidates, SortKeepsOrderOfEqualScore)
@@ -160,18 +173,8 @@ TEST(PoseLaneCandidates, SortKeepsOrderOfEqualScore)
     make_candidate(1, 0.5, 0.0),
     make_candidate(2, 0.0, 0.5),
   };
-  EXPECT_EQ(
-    to_ids(PoseLaneCandidates::sort_lanelets(input, 1.0)), (std::vector<lanelet::Id>{1, 2}));
-}
-
-TEST(PoseLaneCandidates, SortNearbyLanelet)
-{
-  const PoseLaneCandidates candidates(load_map());
-  const auto result = PoseLaneCandidates::sort_lanelets(
-    candidates.find_lanelets(make_pose(x, y, z, yaw), 5.0, 1.5, deg45), 1.0);
-  const auto ids = to_ids(result);
-  ASSERT_FALSE(ids.empty());
-  EXPECT_EQ(ids.front(), shoulder_id);
+  const auto ids = to_ids(PoseLaneCandidates::sort_lanelets(input, 1.0));
+  EXPECT_EQ(ids, (std::vector<lanelet::Id>{1, 2}));
 }
 
 }  // namespace tier4_lanelet_api

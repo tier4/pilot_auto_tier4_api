@@ -28,12 +28,17 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <string>
+#include <unordered_set>
 
 namespace tier4_lanelet_api
 {
 
 namespace
 {
+
+constexpr char road_subtype[] = "road";
+constexpr char shoulder_subtype[] = "road_shoulder";
 
 struct ClosestPoint
 {
@@ -76,6 +81,21 @@ std::optional<double> calc_lanelet_height(
   return (l->point.z() * r->distance + r->point.z() * l->distance) / sum;
 }
 
+bool is_subtype(const lanelet::ConstLanelet & lanelet, const std::string & subtype)
+{
+  return lanelet.attributeOr(lanelet::AttributeName::Subtype, "") == subtype;
+}
+
+std::optional<LaneletCandidate> make_candidate(
+  const lanelet::ConstLanelet & lanelet, const lanelet::BasicPoint2d & point, double pose_yaw)
+{
+  // Use the closest segment of the centerline.
+  const auto centerline = find_closest_point(lanelet.centerline(), point);
+  if (!centerline) return std::nullopt;
+  const auto angle = std::abs(autoware_utils_math::normalize_radian(centerline->yaw - pose_yaw));
+  return LaneletCandidate{lanelet, centerline->distance, angle};
+}
+
 }  // namespace
 
 PoseLaneCandidates::PoseLaneCandidates(const lanelet::LaneletMapConstPtr & map) : map_(map)
@@ -92,7 +112,21 @@ LaneletCandidates PoseLaneCandidates::find_lanelets(
   const double pose_yaw = tf2::getYaw(pose.orientation);
 
   LaneletCandidates result;
+  std::unordered_set<lanelet::Id> ids;
+  const auto add = [&](const lanelet::ConstLanelet & lanelet) {
+    // The values depend only on the lanelet, so the duplicates can be simply ignored.
+    if (ids.count(lanelet.id())) return;
+    if (const auto candidate = make_candidate(lanelet, point, pose_yaw)) {
+      ids.insert(lanelet.id());
+      result.push_back(*candidate);
+    }
+  };
+
   for (const auto & lanelet : map_->laneletLayer.search(bbox)) {
+    const bool is_road = is_subtype(lanelet, road_subtype);
+    const bool is_shoulder = is_subtype(lanelet, shoulder_subtype);
+    if (!is_road && !is_shoulder) continue;
+
     // Check the distance in the XY plane. The distance is zero if the point is inside.
     const auto polygon = lanelet.polygon2d().basicPolygon();
     if (xy_distance < boost::geometry::distance(point, polygon)) continue;
@@ -102,13 +136,37 @@ LaneletCandidates PoseLaneCandidates::find_lanelets(
     if (!lanelet_height) continue;
     if (z_distance < std::abs(*lanelet_height - pose.position.z)) continue;
 
-    // Check the angle in the XY plane using the closest segment of the centerline.
-    const auto centerline = find_closest_point(lanelet.centerline(), point);
-    if (!centerline) continue;
-    const auto angle = std::abs(autoware_utils_math::normalize_radian(centerline->yaw - pose_yaw));
-    if (yaw_angle < angle) continue;
+    // Check the angle in the XY plane.
+    const auto candidate = make_candidate(lanelet, point, pose_yaw);
+    if (!candidate) continue;
+    if (yaw_angle < candidate->angle) continue;
 
-    result.push_back(LaneletCandidate{lanelet, centerline->distance, angle});
+    if (is_road) {
+      add(lanelet);
+    } else {
+      // The shoulder cannot be included in the route, so use the adjacent roads instead.
+      for (const auto & road : find_adjacent_roads(lanelet)) {
+        add(road);
+      }
+    }
+  }
+  return result;
+}
+
+lanelet::ConstLanelets PoseLaneCandidates::find_adjacent_roads(
+  const lanelet::ConstLanelet & shoulder) const
+{
+  // Find the roads whose bound is the same line string as the shoulder bound.
+  lanelet::ConstLanelets result;
+  for (const auto & lanelet : map_->laneletLayer.findUsages(shoulder.leftBound())) {
+    if (is_subtype(lanelet, road_subtype) && lanelet.rightBound() == shoulder.leftBound()) {
+      result.push_back(lanelet);
+    }
+  }
+  for (const auto & lanelet : map_->laneletLayer.findUsages(shoulder.rightBound())) {
+    if (is_subtype(lanelet, road_subtype) && lanelet.leftBound() == shoulder.rightBound()) {
+      result.push_back(lanelet);
+    }
   }
   return result;
 }
