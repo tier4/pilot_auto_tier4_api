@@ -2,7 +2,7 @@
 
 ## Classification
 
-- Behavior: Topic (1.0 Hz)
+- Behavior: Topic (2.0 Hz)
 - DataType: tier4_external_api_msgs/msg/PoseLaneCandidates
 
 ## Description
@@ -29,11 +29,11 @@ bool available
 int64[] ids
 ```
 
-| Name      | Type                      | Description                                                                         |
-| --------- | ------------------------- | ----------------------------------------------------------------------------------- |
-| stamp     | `builtin_interfaces/Time` | 判定に使った自己位置の時刻。`available` が false のときは配信時刻。                 |
-| available | `bool`                    | 判定できた場合は true。計算に必要な情報が揃っておらず判定できない場合は false。     |
-| ids       | `int64[]`                 | 現在レーンとして許容可能な lanelet の ID。順不同。`available` が false のときは空。 |
+| Name      | Type                      | Description                                                                                 |
+| --------- | ------------------------- | ------------------------------------------------------------------------------------------- |
+| stamp     | `builtin_interfaces/Time` | 判定に使った自己位置の時刻。`available` が false のときは配信時刻。                         |
+| available | `bool`                    | 判定できた場合は true。計算に必要な情報が揃っておらず判定できない場合は false。             |
+| ids       | `int64[]`                 | 現在レーンとして許容可能な lanelet の ID。優先度の高い順。`available` が false のときは空。 |
 
 ## Behavior
 
@@ -52,8 +52,15 @@ int64[] ids
 | lanelet の高さと車両の高さの差 | 1.5 m 以内 |
 
 - lanelet の高さは、車両位置での lanelet の左右の境界の z を補間して求める。
-- 閾値と配信周期はパラメータで設定する（配信周期の初期値は 1.0 Hz）。
-- 候補の順序に意味はなく、優先度などの付加情報も配信しない。
+- 閾値と配信周期はパラメータで設定する（配信周期の初期値は 2.0 Hz）。
+- 優先度などの付加情報は配信しない。
+
+候補は、車両位置に近いレーンほど先頭になるように並べる。
+
+- 距離は車両位置から lanelet の中心線までの 2D 距離、角度は lanelet の向きと車両の向きの差とする。
+- 評価値「距離 + 係数 × 角度」（係数の初期値 1.0 m/rad）の小さい順に並べる。
+- 路肩から得た候補も、候補の車線の中心線と向きで距離と向きの差を求める。
+- 同じ lanelet が車線としても路肩経由でも候補になった場合は、1 つにまとめる。
 
 配信内容は次のとおり。
 
