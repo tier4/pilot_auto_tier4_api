@@ -37,8 +37,8 @@ LaneletApi::LaneletApi(const rclcpp::NodeOptions & options) : Node("lanelet_api"
     "/api/external/get/pose_lane_candidates", rclcpp::QoS(1));
   sub_map_ = create_subscription<LaneletMapBin>(
     "/map/vector_map", rclcpp::QoS(1).transient_local(), std::bind(&LaneletApi::on_map, this, _1));
-  sub_kinematic_state_ =
-    create_polling_subscriber<Odometry>(this, "/localization/kinematic_state", rclcpp::QoS(1));
+  sub_kinematics_ = create_polling_subscriber<VehicleKinematics>(
+    this, "/api/vehicle/kinematics", rclcpp::QoS(1).best_effort());
   sub_localization_state_ = create_polling_subscriber<LocalizationState>(
     this, "/api/localization/initialization_state", rclcpp::QoS(1).transient_local());
 
@@ -62,18 +62,18 @@ void LaneletApi::on_timer()
   msg->stamp = now();
   msg->available = false;
 
-  const auto kinematic_state = sub_kinematic_state_->take_data();
+  const auto kinematics = sub_kinematics_->take_data();
   const auto localization_state = sub_localization_state_->take_data();
   const auto is_localized =
     localization_state && localization_state->state == LocalizationState::INITIALIZED;
 
-  if (pose_lane_candidates_ && kinematic_state && is_localized) {
+  if (pose_lane_candidates_ && kinematics && is_localized) {
     const auto candidates = PoseLaneCandidates::sort_lanelets(
       pose_lane_candidates_->find_lanelets(
-        kinematic_state->pose.pose, xy_distance_, z_distance_, yaw_angle_),
+        kinematics->pose.pose.pose, xy_distance_, z_distance_, yaw_angle_),
       yaw_weight_);
 
-    msg->stamp = kinematic_state->header.stamp;
+    msg->stamp = kinematics->pose.header.stamp;
     msg->available = true;
     for (const auto & candidate : candidates) {
       msg->ids.push_back(candidate.lanelet.id());

@@ -16,7 +16,6 @@
   <depend>autoware_map_msgs</depend>
   <depend>autoware_utils_math</depend>
   <depend>geometry_msgs</depend>
-  <depend>nav_msgs</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>tf2</depend>
