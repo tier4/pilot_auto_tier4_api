@@ -17,7 +17,7 @@
 #include <autoware/lanelet2_utils/conversion.hpp>
 
 #include <memory>
-#include <string>
+#include <utility>
 
 namespace tier4_lanelet_api
 {
@@ -32,6 +32,8 @@ LaneletApi::LaneletApi(const rclcpp::NodeOptions & options) : Node("lanelet_api"
   yaw_angle_ = declare_parameter<double>("pose_lane_candidates.yaw_angle");
   yaw_weight_ = declare_parameter<double>("pose_lane_candidates.priority_yaw_weight");
 
+  pub_pose_lane_candidates_ = create_publisher<PoseLaneCandidatesMsg>(
+    "/api/external/get/pose_lane_candidates", rclcpp::QoS(1));
   sub_map_ = create_subscription<LaneletMapBin>(
     "/map/vector_map", rclcpp::QoS(1).transient_local(), std::bind(&LaneletApi::on_map, this, _1));
   sub_kinematic_state_ = autoware::agnocast_wrapper::polling::create_polling_subscriber<Odometry>(
@@ -52,27 +54,25 @@ void LaneletApi::on_map(const LaneletMapBin & msg)
 
 void LaneletApi::on_timer()
 {
-  if (!pose_lane_candidates_) {
-    RCLCPP_INFO(get_logger(), "map is not received");
-    return;
-  }
+  // Publish as unavailable until the required data is ready.
+  auto msg = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(pub_pose_lane_candidates_);
+  msg->stamp = now();
+  msg->available = false;
 
   const auto kinematic_state = sub_kinematic_state_->take_data();
-  if (!kinematic_state) {
-    RCLCPP_INFO(get_logger(), "kinematic state is not received");
-    return;
-  }
+  if (pose_lane_candidates_ && kinematic_state) {
+    const auto candidates = PoseLaneCandidates::sort_lanelets(
+      pose_lane_candidates_->find_lanelets(
+        kinematic_state->pose.pose, xy_distance_, z_distance_, yaw_angle_),
+      yaw_weight_);
 
-  const auto candidates = PoseLaneCandidates::sort_lanelets(
-    pose_lane_candidates_->find_lanelets(
-      kinematic_state->pose.pose, xy_distance_, z_distance_, yaw_angle_),
-    yaw_weight_);
-
-  std::string ids;
-  for (const auto & candidate : candidates) {
-    ids += (ids.empty() ? "" : ", ") + std::to_string(candidate.lanelet.id());
+    msg->stamp = kinematic_state->header.stamp;
+    msg->available = true;
+    for (const auto & candidate : candidates) {
+      msg->ids.push_back(candidate.lanelet.id());
+    }
   }
-  RCLCPP_INFO(get_logger(), "pose lane candidates: [%s]", ids.c_str());
+  pub_pose_lane_candidates_->publish(std::move(msg));
 }
 
 }  // namespace tier4_lanelet_api
