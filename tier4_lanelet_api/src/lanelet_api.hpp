@@ -21,6 +21,7 @@
 #include <autoware/agnocast_wrapper/polling_subscriber.hpp>
 #include <rclcpp/rclcpp.hpp>
 
+#include <autoware_adapi_v1_msgs/msg/localization_initialization_state.hpp>
 #include <autoware_map_msgs/msg/lanelet_map_bin.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <tier4_external_api_msgs/msg/pose_lane_candidates.hpp>
@@ -40,15 +41,21 @@ public:
 private:
   using LaneletMapBin = autoware_map_msgs::msg::LaneletMapBin;
   using Odometry = nav_msgs::msg::Odometry;
+  using LocalizationState = autoware_adapi_v1_msgs::msg::LocalizationInitializationState;
   using PoseLaneCandidatesMsg = tier4_external_api_msgs::msg::PoseLaneCandidates;
 
   void on_map(const LaneletMapBin & msg);
   void on_timer();
 
+  template <typename T>
+  using PollingSubscriber = autoware::agnocast_wrapper::polling::PollingSubscriber<T>;
+
   AUTOWARE_TIMER_PTR timer_;
   AUTOWARE_PUBLISHER_PTR(PoseLaneCandidatesMsg) pub_pose_lane_candidates_;
   AUTOWARE_SUBSCRIPTION_PTR(LaneletMapBin) sub_map_;
-  autoware::agnocast_wrapper::polling::PollingSubscriber<Odometry>::SharedPtr sub_kinematic_state_;
+  PollingSubscriber<Odometry>::SharedPtr sub_kinematic_state_;
+  PollingSubscriber<LocalizationState>::SharedPtr sub_localization_state_;
+
   lanelet::LaneletMapConstPtr map_;
   std::unique_ptr<PoseLaneCandidates> pose_lane_candidates_;
 
