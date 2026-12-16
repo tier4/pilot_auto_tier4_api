@@ -5,3 +5,4 @@
       xy_distance: 0.0 # [m]
       z_distance: 1.5 # [m]
       yaw_angle: 0.785398 # [rad]
+      priority_yaw_weight: 1.0 # [m/rad]

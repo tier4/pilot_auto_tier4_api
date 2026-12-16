@@ -76,21 +76,13 @@ std::optional<double> calc_lanelet_height(
   return (l->point.z() * r->distance + r->point.z() * l->distance) / sum;
 }
 
-std::optional<double> calc_lanelet_yaw(
-  const lanelet::ConstLanelet & lanelet, const lanelet::BasicPoint2d & query)
-{
-  const auto c = find_closest_point(lanelet.centerline(), query);
-  if (!c) return std::nullopt;
-  return c->yaw;
-}
-
 }  // namespace
 
 PoseLaneCandidates::PoseLaneCandidates(const lanelet::LaneletMapConstPtr & map) : map_(map)
 {
 }
 
-lanelet::ConstLanelets PoseLaneCandidates::find_lanelets(
+LaneletCandidates PoseLaneCandidates::find_lanelets(
   const geometry_msgs::msg::Pose & pose, double xy_distance, double z_distance,
   double yaw_angle) const
 {
@@ -99,7 +91,7 @@ lanelet::ConstLanelets PoseLaneCandidates::find_lanelets(
   const lanelet::BoundingBox2d bbox(point - offset, point + offset);
   const double pose_yaw = tf2::getYaw(pose.orientation);
 
-  lanelet::ConstLanelets result;
+  LaneletCandidates result;
   for (const auto & lanelet : map_->laneletLayer.search(bbox)) {
     // Check the distance in the XY plane. The distance is zero if the point is inside.
     const auto polygon = lanelet.polygon2d().basicPolygon();
@@ -110,15 +102,26 @@ lanelet::ConstLanelets PoseLaneCandidates::find_lanelets(
     if (!lanelet_height) continue;
     if (z_distance < std::abs(*lanelet_height - pose.position.z)) continue;
 
-    // Check the angle in the XY plane.
-    const auto lanelet_yaw = calc_lanelet_yaw(lanelet, point);
-    if (!lanelet_yaw) continue;
-    const auto yaw_diff = autoware_utils_math::normalize_radian(*lanelet_yaw - pose_yaw);
-    if (yaw_angle < std::abs(yaw_diff)) continue;
+    // Check the angle in the XY plane using the closest segment of the centerline.
+    const auto centerline = find_closest_point(lanelet.centerline(), point);
+    if (!centerline) continue;
+    const auto angle = std::abs(autoware_utils_math::normalize_radian(centerline->yaw - pose_yaw));
+    if (yaw_angle < angle) continue;
 
-    result.push_back(lanelet);
+    result.push_back(LaneletCandidate{lanelet, centerline->distance, angle});
   }
   return result;
+}
+
+LaneletCandidates PoseLaneCandidates::sort_lanelets(LaneletCandidates candidates, double yaw_weight)
+{
+  const auto score = [yaw_weight](const LaneletCandidate & c) {
+    return c.distance + yaw_weight * c.angle;
+  };
+  std::stable_sort(candidates.begin(), candidates.end(), [&score](const auto & a, const auto & b) {
+    return score(a) < score(b);
+  });
+  return candidates;
 }
 
 }  // namespace tier4_lanelet_api

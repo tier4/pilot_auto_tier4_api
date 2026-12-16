@@ -52,6 +52,7 @@ private:
   double xy_distance_;
   double z_distance_;
   double yaw_angle_;
+  double yaw_weight_;
 };
 
 }  // namespace tier4_lanelet_api

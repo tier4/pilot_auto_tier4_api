@@ -19,8 +19,19 @@
 
 #include <lanelet2_core/LaneletMap.h>
 
+#include <vector>
+
 namespace tier4_lanelet_api
 {
+
+struct LaneletCandidate
+{
+  lanelet::ConstLanelet lanelet;
+  double distance;  // 2D distance [m] from the pose to the lanelet centerline.
+  double angle;     // Absolute yaw difference [rad] between the pose and the lanelet centerline.
+};
+
+using LaneletCandidates = std::vector<LaneletCandidate>;
 
 class PoseLaneCandidates
 {
@@ -33,11 +44,19 @@ public:
    * @param xy_distance Max 2D distance [m] from the pose to the lanelet polygon (0 means inside).
    * @param z_distance Max height difference [m] between the pose and the lanelet at the pose.
    * @param yaw_angle Max yaw difference [rad] between the pose and the lanelet centerline.
-   * @return Lanelets that satisfy all conditions (unordered).
+   * @return Lanelets that satisfy all conditions with the distance and angle (unordered).
    */
-  lanelet::ConstLanelets find_lanelets(
+  LaneletCandidates find_lanelets(
     const geometry_msgs::msg::Pose & pose, double xy_distance, double z_distance,
     double yaw_angle) const;
+
+  /**
+   * @brief Sort the candidates in ascending order of "distance + yaw_weight * angle".
+   * @param candidates Candidates to sort.
+   * @param yaw_weight Weight [m/rad] of the angle.
+   * @return Sorted candidates. Candidates with the same score keep their original order.
+   */
+  static LaneletCandidates sort_lanelets(LaneletCandidates candidates, double yaw_weight);
 
 private:
   lanelet::LaneletMapConstPtr map_;

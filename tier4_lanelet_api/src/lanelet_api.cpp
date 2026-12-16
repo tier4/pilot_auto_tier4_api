@@ -30,6 +30,7 @@ LaneletApi::LaneletApi(const rclcpp::NodeOptions & options) : Node("lanelet_api"
   xy_distance_ = declare_parameter<double>("pose_lane_candidates.xy_distance");
   z_distance_ = declare_parameter<double>("pose_lane_candidates.z_distance");
   yaw_angle_ = declare_parameter<double>("pose_lane_candidates.yaw_angle");
+  yaw_weight_ = declare_parameter<double>("pose_lane_candidates.priority_yaw_weight");
 
   sub_map_ = create_subscription<LaneletMapBin>(
     "/map/vector_map", rclcpp::QoS(1).transient_local(), std::bind(&LaneletApi::on_map, this, _1));
@@ -62,12 +63,14 @@ void LaneletApi::on_timer()
     return;
   }
 
-  const auto lanelets = pose_lane_candidates_->find_lanelets(
-    kinematic_state->pose.pose, xy_distance_, z_distance_, yaw_angle_);
+  const auto candidates = PoseLaneCandidates::sort_lanelets(
+    pose_lane_candidates_->find_lanelets(
+      kinematic_state->pose.pose, xy_distance_, z_distance_, yaw_angle_),
+    yaw_weight_);
 
   std::string ids;
-  for (const auto & lanelet : lanelets) {
-    ids += (ids.empty() ? "" : ", ") + std::to_string(lanelet.id());
+  for (const auto & candidate : candidates) {
+    ids += (ids.empty() ? "" : ", ") + std::to_string(candidate.lanelet.id());
   }
   RCLCPP_INFO(get_logger(), "pose lane candidates: [%s]", ids.c_str());
 }
