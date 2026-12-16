@@ -19,8 +19,18 @@ autoware_agnocast_wrapper_register_node(${PROJECT_NAME}
 if(BUILD_TESTING)
   ament_auto_add_gtest(gtest_${PROJECT_NAME}
     test/test_pose_lane_candidates.cpp
+    test/test_grid_map_generator.cpp
+    test/grid_map_generator.cpp
   )
   target_include_directories(gtest_${PROJECT_NAME} PRIVATE src)
+
+  # Not a test. Run it manually to measure the processing time for a large map.
+  add_executable(benchmark_pose_lane_candidates
+    test/benchmark_pose_lane_candidates.cpp
+    test/grid_map_generator.cpp
+  )
+  target_include_directories(benchmark_pose_lane_candidates PRIVATE src)
+  target_link_libraries(benchmark_pose_lane_candidates ${PROJECT_NAME})
 endif()
 
 ament_auto_package(INSTALL_TO_SHARE config launch)
