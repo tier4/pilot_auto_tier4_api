@@ -12,11 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Measure the processing time of PoseLaneCandidates for a large grid map.
-// Usage: benchmark_pose_lane_candidates [grid_size=100] [iterations=1000]
+// Measure the processing time of RouteStartLaneCandidates for a large grid map.
+// Usage: benchmark_route_start_lane_candidates [grid_size=100] [iterations=1000]
 
 #include "grid_map_generator.hpp"
-#include "pose_lane_candidates.hpp"
+#include "route_start_lane_candidates.hpp"
 
 #include <lanelet2_core/geometry/Lanelet.h>
 #include <tf2/LinearMath/Quaternion.h>
@@ -64,7 +64,7 @@ geometry_msgs::msg::Pose make_pose_on(const lanelet::ConstLanelet & lanelet)
 
 int main(int argc, char ** argv)
 {
-  using tier4_lanelet_api::PoseLaneCandidates;
+  using tier4_lanelet_api::RouteStartLaneCandidates;
 
   tier4_lanelet_api::test::GridMapConfig config;
   config.rows = config.cols = argc > 1 ? std::atoi(argv[1]) : 100;
@@ -77,7 +77,7 @@ int main(int argc, char ** argv)
   std::printf("generate  : %.1f ms\n", elapsed_ms(start));
 
   start = Clock::now();
-  const PoseLaneCandidates candidates(map);
+  const RouteStartLaneCandidates candidates(map);
   std::printf("construct : %.3f ms\n", elapsed_ms(start));
 
   // Query at the poses on random lanelets.
@@ -98,8 +98,8 @@ int main(int argc, char ** argv)
   size_t found = 0;
   for (const auto & pose : poses) {
     start = Clock::now();
-    const auto result =
-      PoseLaneCandidates::sort_lanelets(candidates.find_lanelets(pose, 0.0, 1.5, M_PI_4), 1.0);
+    const auto result = RouteStartLaneCandidates::sort_lanelets(
+      candidates.find_lanelets(pose, 0.0, 1.5, M_PI_4), 1.0);
     times.push_back(elapsed_ms(start));
     found += result.size();
   }

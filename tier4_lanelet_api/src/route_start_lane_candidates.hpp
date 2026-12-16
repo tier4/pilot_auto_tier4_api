@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef POSE_LANE_CANDIDATES_HPP_
-#define POSE_LANE_CANDIDATES_HPP_
+#ifndef ROUTE_START_LANE_CANDIDATES_HPP_
+#define ROUTE_START_LANE_CANDIDATES_HPP_
 
 #include <geometry_msgs/msg/pose.hpp>
 
@@ -33,10 +33,10 @@ struct LaneletCandidate
 
 using LaneletCandidates = std::vector<LaneletCandidate>;
 
-class PoseLaneCandidates
+class RouteStartLaneCandidates
 {
 public:
-  explicit PoseLaneCandidates(const lanelet::LaneletMapConstPtr & map);
+  explicit RouteStartLaneCandidates(const lanelet::LaneletMapConstPtr & map);
 
   /**
    * @brief Find road lanelets that match the pose within the given thresholds.
@@ -69,4 +69,4 @@ private:
 
 }  // namespace tier4_lanelet_api
 
-#endif  // POSE_LANE_CANDIDATES_HPP_
+#endif  // ROUTE_START_LANE_CANDIDATES_HPP_

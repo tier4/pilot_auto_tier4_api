@@ -28,13 +28,13 @@ LaneletApi::LaneletApi(const rclcpp::NodeOptions & options) : Node("lanelet_api"
   using std::placeholders::_1;
 
   const auto rate = declare_parameter<double>("rate");
-  xy_distance_ = declare_parameter<double>("pose_lane_candidates.xy_distance");
-  z_distance_ = declare_parameter<double>("pose_lane_candidates.z_distance");
-  yaw_angle_ = declare_parameter<double>("pose_lane_candidates.yaw_angle");
-  yaw_weight_ = declare_parameter<double>("pose_lane_candidates.priority_yaw_weight");
+  xy_distance_ = declare_parameter<double>("route_start_lane_candidates.xy_distance");
+  z_distance_ = declare_parameter<double>("route_start_lane_candidates.z_distance");
+  yaw_angle_ = declare_parameter<double>("route_start_lane_candidates.yaw_angle");
+  yaw_weight_ = declare_parameter<double>("route_start_lane_candidates.priority_yaw_weight");
 
-  pub_pose_lane_candidates_ = create_publisher<PoseLaneCandidatesMsg>(
-    "/api/external/get/pose_lane_candidates", rclcpp::QoS(1));
+  pub_route_start_lane_candidates_ = create_publisher<RouteStartLaneCandidatesMsg>(
+    "/api/external/get/route_start_lane_candidates", rclcpp::QoS(1));
   sub_map_ = create_subscription<LaneletMapBin>(
     "/map/vector_map", rclcpp::QoS(1).transient_local(), std::bind(&LaneletApi::on_map, this, _1));
   sub_kinematics_ = create_polling_subscriber<VehicleKinematics>(
@@ -52,13 +52,13 @@ LaneletApi::LaneletApi(const rclcpp::NodeOptions & options) : Node("lanelet_api"
 void LaneletApi::on_map(const LaneletMapBin & msg)
 {
   map_ = autoware::experimental::lanelet2_utils::from_autoware_map_msgs(msg);
-  pose_lane_candidates_ = std::make_unique<PoseLaneCandidates>(map_);
+  route_start_lane_candidates_ = std::make_unique<RouteStartLaneCandidates>(map_);
 }
 
 void LaneletApi::on_timer()
 {
   // Publish as unavailable until the required data is ready.
-  auto msg = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(pub_pose_lane_candidates_);
+  auto msg = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(pub_route_start_lane_candidates_);
   msg->stamp = now();
   msg->available = false;
 
@@ -67,9 +67,9 @@ void LaneletApi::on_timer()
   const auto is_localized =
     localization_state && localization_state->state == LocalizationState::INITIALIZED;
 
-  if (pose_lane_candidates_ && kinematics && is_localized) {
-    const auto candidates = PoseLaneCandidates::sort_lanelets(
-      pose_lane_candidates_->find_lanelets(
+  if (route_start_lane_candidates_ && kinematics && is_localized) {
+    const auto candidates = RouteStartLaneCandidates::sort_lanelets(
+      route_start_lane_candidates_->find_lanelets(
         kinematics->pose.pose.pose, xy_distance_, z_distance_, yaw_angle_),
       yaw_weight_);
 
@@ -79,7 +79,7 @@ void LaneletApi::on_timer()
       msg->ids.push_back(candidate.lanelet.id());
     }
   }
-  pub_pose_lane_candidates_->publish(std::move(msg));
+  pub_route_start_lane_candidates_->publish(std::move(msg));
 }
 
 }  // namespace tier4_lanelet_api

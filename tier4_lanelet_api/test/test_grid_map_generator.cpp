@@ -13,7 +13,7 @@
 // limitations under the License.
 
 #include "grid_map_generator.hpp"
-#include "pose_lane_candidates.hpp"
+#include "route_start_lane_candidates.hpp"
 
 #include <gtest/gtest.h>
 #include <tf2/LinearMath/Quaternion.h>
@@ -64,7 +64,7 @@ TEST(GridMapGenerator, LaneDirectionAndShoulder)
 {
   // The road from (0, 0) to (100, 0): the lane to +X is on y < 0 and the lane to -X is on y > 0.
   const GridMapConfig config;
-  const PoseLaneCandidates candidates(generate_grid_map(config));
+  const RouteStartLaneCandidates candidates(generate_grid_map(config));
   const double x = config.block_size / 2.0;
   const double w = config.lane_width;
   const double s = config.shoulder_width;
@@ -89,7 +89,7 @@ TEST(GridMapGenerator, VerticalRoad)
 {
   // The road from (0, 0) to (0, 100): the lane to +Y is on x > 0.
   const GridMapConfig config;
-  const PoseLaneCandidates candidates(generate_grid_map(config));
+  const RouteStartLaneCandidates candidates(generate_grid_map(config));
   const double y = config.block_size / 2.0;
   const double w = config.lane_width;
 
@@ -102,7 +102,7 @@ TEST(GridMapGenerator, VerticalRoad)
 TEST(GridMapGenerator, Intersection)
 {
   // No lanelets at the intersections.
-  const PoseLaneCandidates candidates(generate_grid_map(GridMapConfig{}));
+  const RouteStartLaneCandidates candidates(generate_grid_map(GridMapConfig{}));
   EXPECT_TRUE(candidates.find_lanelets(make_pose(0.0, 0.0, 0.0), 0.0, 1.5, M_PI_4).empty());
 }
 

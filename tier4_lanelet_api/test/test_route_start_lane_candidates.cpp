@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "pose_lane_candidates.hpp"
+#include "route_start_lane_candidates.hpp"
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/lanelet2_utils/conversion.hpp>
@@ -86,34 +86,34 @@ constexpr double deg45 = M_PI_4;
 
 }  // namespace
 
-TEST(PoseLaneCandidates, InsideRoad)
+TEST(RouteStartLaneCandidates, InsideRoad)
 {
-  const PoseLaneCandidates candidates(load_map());
+  const RouteStartLaneCandidates candidates(load_map());
   const auto ids =
     to_sorted_ids(candidates.find_lanelets(make_pose(road_x, y, z, yaw), 0.0, 1.5, deg45));
   EXPECT_EQ(ids, std::vector<lanelet::Id>{road_id});
 }
 
-TEST(PoseLaneCandidates, InsideShoulder)
+TEST(RouteStartLaneCandidates, InsideShoulder)
 {
   // The shoulder itself is not a candidate, but the adjacent road is.
-  const PoseLaneCandidates candidates(load_map());
+  const RouteStartLaneCandidates candidates(load_map());
   const auto ids =
     to_sorted_ids(candidates.find_lanelets(make_pose(x, y, z, yaw), 0.0, 1.5, deg45));
   EXPECT_EQ(ids, std::vector<lanelet::Id>{road_id});
 }
 
-TEST(PoseLaneCandidates, OppositeDirection)
+TEST(RouteStartLaneCandidates, OppositeDirection)
 {
-  const PoseLaneCandidates candidates(load_map());
+  const RouteStartLaneCandidates candidates(load_map());
   const auto ids =
     to_sorted_ids(candidates.find_lanelets(make_pose(x, y, z, -yaw), 0.0, 1.5, deg45));
   EXPECT_TRUE(ids.empty());
 }
 
-TEST(PoseLaneCandidates, HeightDifference)
+TEST(RouteStartLaneCandidates, HeightDifference)
 {
-  const PoseLaneCandidates candidates(load_map());
+  const RouteStartLaneCandidates candidates(load_map());
   const auto above =
     to_sorted_ids(candidates.find_lanelets(make_pose(x, y, z + 2.0, yaw), 0.0, 1.5, deg45));
   const auto below =
@@ -125,10 +125,10 @@ TEST(PoseLaneCandidates, HeightDifference)
   EXPECT_EQ(close, std::vector<lanelet::Id>{road_id});
 }
 
-TEST(PoseLaneCandidates, NoDuplicates)
+TEST(RouteStartLaneCandidates, NoDuplicates)
 {
   // The road 1124 matches both directly and via the shoulder 48, but appears only once.
-  const PoseLaneCandidates candidates(load_map());
+  const RouteStartLaneCandidates candidates(load_map());
   const auto ids =
     to_sorted_ids(candidates.find_lanelets(make_pose(x, y, z, yaw), 5.0, 1.5, deg45));
   EXPECT_EQ(std::count(ids.begin(), ids.end(), road_id), 1);
@@ -136,9 +136,9 @@ TEST(PoseLaneCandidates, NoDuplicates)
   EXPECT_EQ(std::adjacent_find(ids.begin(), ids.end()), ids.end());
 }
 
-TEST(PoseLaneCandidates, DistanceAndAngle)
+TEST(RouteStartLaneCandidates, DistanceAndAngle)
 {
-  const PoseLaneCandidates candidates(load_map());
+  const RouteStartLaneCandidates candidates(load_map());
   const auto road = candidates.find_lanelets(make_pose(road_x, y, z, yaw + 0.1), 0.0, 1.5, deg45);
   ASSERT_EQ(road.size(), 1u);
   EXPECT_LT(road[0].distance, 1.0);
@@ -152,7 +152,7 @@ TEST(PoseLaneCandidates, DistanceAndAngle)
   EXPECT_NEAR(shoulder[0].angle, road[0].angle, 0.05);
 }
 
-TEST(PoseLaneCandidates, SortByScore)
+TEST(RouteStartLaneCandidates, SortByScore)
 {
   const LaneletCandidates input = {
     make_candidate(1, 1.0, 0.0),  // score 1.0
@@ -160,20 +160,20 @@ TEST(PoseLaneCandidates, SortByScore)
     make_candidate(3, 0.5, 0.0),  // score 0.5
   };
   const auto sort = [&input](double weight) {
-    return to_ids(PoseLaneCandidates::sort_lanelets(input, weight));
+    return to_ids(RouteStartLaneCandidates::sort_lanelets(input, weight));
   };
   EXPECT_EQ(sort(1.0), (std::vector<lanelet::Id>{3, 2, 1}));
   EXPECT_EQ(sort(0.0), (std::vector<lanelet::Id>{2, 3, 1}));
   EXPECT_EQ(sort(2.0), (std::vector<lanelet::Id>{3, 1, 2}));
 }
 
-TEST(PoseLaneCandidates, SortKeepsOrderOfEqualScore)
+TEST(RouteStartLaneCandidates, SortKeepsOrderOfEqualScore)
 {
   const LaneletCandidates input = {
     make_candidate(1, 0.5, 0.0),
     make_candidate(2, 0.0, 0.5),
   };
-  const auto ids = to_ids(PoseLaneCandidates::sort_lanelets(input, 1.0));
+  const auto ids = to_ids(RouteStartLaneCandidates::sort_lanelets(input, 1.0));
   EXPECT_EQ(ids, (std::vector<lanelet::Id>{1, 2}));
 }
 

@@ -6,7 +6,7 @@ autoware_package()
 
 ament_auto_add_library(${PROJECT_NAME} SHARED
   src/lanelet_api.cpp
-  src/pose_lane_candidates.cpp
+  src/route_start_lane_candidates.cpp
 )
 
 autoware_agnocast_wrapper_register_node(${PROJECT_NAME}
@@ -18,19 +18,19 @@ autoware_agnocast_wrapper_register_node(${PROJECT_NAME}
 
 if(BUILD_TESTING)
   ament_auto_add_gtest(gtest_${PROJECT_NAME}
-    test/test_pose_lane_candidates.cpp
+    test/test_route_start_lane_candidates.cpp
     test/test_grid_map_generator.cpp
     test/grid_map_generator.cpp
   )
   target_include_directories(gtest_${PROJECT_NAME} PRIVATE src)
 
   # Not a test. Run it manually to measure the processing time for a large map.
-  add_executable(benchmark_pose_lane_candidates
-    test/benchmark_pose_lane_candidates.cpp
+  add_executable(benchmark_route_start_lane_candidates
+    test/benchmark_route_start_lane_candidates.cpp
     test/grid_map_generator.cpp
   )
-  target_include_directories(benchmark_pose_lane_candidates PRIVATE src)
-  target_link_libraries(benchmark_pose_lane_candidates ${PROJECT_NAME})
+  target_include_directories(benchmark_route_start_lane_candidates PRIVATE src)
+  target_link_libraries(benchmark_route_start_lane_candidates ${PROJECT_NAME})
 endif()
 
 ament_auto_package(INSTALL_TO_SHARE config launch)

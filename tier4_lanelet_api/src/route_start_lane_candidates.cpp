@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "pose_lane_candidates.hpp"
+#include "route_start_lane_candidates.hpp"
 
 #include <autoware_utils_math/normalization.hpp>
 
@@ -98,11 +98,12 @@ std::optional<LaneletCandidate> make_candidate(
 
 }  // namespace
 
-PoseLaneCandidates::PoseLaneCandidates(const lanelet::LaneletMapConstPtr & map) : map_(map)
+RouteStartLaneCandidates::RouteStartLaneCandidates(const lanelet::LaneletMapConstPtr & map)
+: map_(map)
 {
 }
 
-LaneletCandidates PoseLaneCandidates::find_lanelets(
+LaneletCandidates RouteStartLaneCandidates::find_lanelets(
   const geometry_msgs::msg::Pose & pose, double xy_distance, double z_distance,
   double yaw_angle) const
 {
@@ -153,7 +154,7 @@ LaneletCandidates PoseLaneCandidates::find_lanelets(
   return result;
 }
 
-lanelet::ConstLanelets PoseLaneCandidates::find_adjacent_roads(
+lanelet::ConstLanelets RouteStartLaneCandidates::find_adjacent_roads(
   const lanelet::ConstLanelet & shoulder) const
 {
   // Find the roads whose bound is the same line string as the shoulder bound.
@@ -171,7 +172,8 @@ lanelet::ConstLanelets PoseLaneCandidates::find_adjacent_roads(
   return result;
 }
 
-LaneletCandidates PoseLaneCandidates::sort_lanelets(LaneletCandidates candidates, double yaw_weight)
+LaneletCandidates RouteStartLaneCandidates::sort_lanelets(
+  LaneletCandidates candidates, double yaw_weight)
 {
   const auto score = [yaw_weight](const LaneletCandidate & c) {
     return c.distance + yaw_weight * c.angle;
