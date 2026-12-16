@@ -1,18 +1,19 @@
-# /api/external/get/pose_lane_candidates
+# /api/external/get/route_start_lane_candidates
 
 ## Classification
 
 - Behavior: Topic (2.0 Hz)
-- DataType: tier4_external_api_msgs/msg/PoseLaneCandidates
+- DataType: tier4_external_api_msgs/msg/RouteStartLaneCandidates
 
 ## Description
 
-車両の現在位置において、現在レーンとして許容可能なレーン（lanelet）の候補を取得する。
+車両の現在位置から、ルートの始点として許容可能なレーン（lanelet）の候補を取得する。
 [/api/routing/set_route](https://docs.autoware.org/main/design/autoware-architecture-v1/interfaces/ad-api/list/api/routing/set_route/) でルートを設定する際に、ルートの始点となるレーンを選ぶ目的で使用する。
+候補は車両が現在いるレーンと一致するとは限らない。例えば車両が路肩にいる場合は、路肩はルートに含められないため、隣の車線を候補とする。
 
 ## Requirement
 
-- 自己位置を基準として、現在レーンとして許容可能なレーンの候補をすべて取得できること。
+- 自己位置を基準として、ルートの始点として許容可能なレーンの候補をすべて取得できること。
 - 取得した候補の中から始点レーンを選んでルートを設定した場合、planning がそのレーンを現在レーンとして認識すること。
 - rule-based の planner（behavior_path_planner）と AI ベースの planner（diffusion_planner / ml_planner）のどちらの構成でも、上記を満たすこと。
 
@@ -29,11 +30,11 @@ bool available
 int64[] ids
 ```
 
-| Name      | Type                      | Description                                                                                 |
-| --------- | ------------------------- | ------------------------------------------------------------------------------------------- |
-| stamp     | `builtin_interfaces/Time` | 判定に使った自己位置の時刻。`available` が false のときは配信時刻。                         |
-| available | `bool`                    | 判定できた場合は true。計算に必要な情報が揃っておらず判定できない場合は false。             |
-| ids       | `int64[]`                 | 現在レーンとして許容可能な lanelet の ID。優先度の高い順。`available` が false のときは空。 |
+| Name      | Type                      | Description                                                                                   |
+| --------- | ------------------------- | --------------------------------------------------------------------------------------------- |
+| stamp     | `builtin_interfaces/Time` | 判定に使った自己位置の時刻。`available` が false のときは配信時刻。                           |
+| available | `bool`                    | 判定できた場合は true。計算に必要な情報が揃っておらず判定できない場合は false。               |
+| ids       | `int64[]`                 | ルートの始点として許容可能な lanelet の ID。優先度の高い順。`available` が false のときは空。 |
 
 ## Behavior
 
@@ -87,7 +88,7 @@ int64[] ids
 
 - ルートには、始点レーン以外に、車両位置と重なる lanelet を含めないこと。
   - 重なりの判定は 2D で行い、lanelet の向きや高さは問わない。
-  - pose_lane_candidates は高さで候補を絞るが、planning は高さを区別しない。そのため、候補に出ない高架上・高架下の lanelet もこの制約の対象になる。
+  - route_start_lane_candidates は高さで候補を絞るが、planning は高さを区別しない。そのため、候補に出ない高架上・高架下の lanelet もこの制約の対象になる。
 - ルートの始点レーン以外の preferred lanelet が、車両位置の近くを通らないこと。
   - planner によっては、向きを見ずに、間引いた中心線の点との距離で始点を選ぶ。そのため、重なっていなくても近くを通る lanelet が始点として選ばれる場合がある。
 - 上記を満たさない場合、planning が始点レーン以外を現在レーンとして選ぶ可能性がある。その結果、rule-based の構成では走行を開始できず、AI ベースの構成では誤ったレーンを前提に走行を開始する。

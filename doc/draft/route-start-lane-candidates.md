@@ -1,11 +1,13 @@
-# Pose Lane Candidates API (Draft)
+# Route Start Lane Candidates API (Draft)
 
 > Status: 検討中
 > Last updated: 2026-12-16
 
 ## 背景
 
-ルート設定に AD API の [`/api/routing/set_route`](https://docs.autoware.org/main/design/autoware-architecture-v1/interfaces/ad-api/list/api/routing/set_route/) を使用する場合、ルートの lanelet segments を指定するために始点にあたるレーンを自分で決める必要がある。通常、ルートの始点は現在の車両位置であり、現状はレーンの計算をクライアント側で行っている。一方、Autoware は planning component が「車両がルート上のどのレーンにいるか」を独自に判定しているため、判定ロジックが二重化して異なる結果を返す可能性がある。クライアントが選んだ始点レーンが planning の判定と一致しない場合、ルートは設定できても走行を開始できない（rule-based 構成）、または planning が誤ったレーンを前提に走行を開始してしまう（AI planner 構成）。これを解決するために「車両の現在位置として許容可能なレーンのリスト」を Autoware から取得する API を追加する。クライアントはこのリストの中から始点レーンを選んでルートを作成することが可能となる。
+ルート設定に AD API の [`/api/routing/set_route`](https://docs.autoware.org/main/design/autoware-architecture-v1/interfaces/ad-api/list/api/routing/set_route/) を使用する場合、ルートの lanelet segments を指定するために始点にあたるレーンを自分で決める必要がある。通常、ルートの始点は現在の車両位置であり、現状はレーンの計算をクライアント側で行っている。一方、Autoware は planning component が「車両がルート上のどのレーンにいるか」を独自に判定しているため、判定ロジックが二重化して異なる結果を返す可能性がある。クライアントが選んだ始点レーンが planning の判定と一致しない場合、ルートは設定できても走行を開始できない（rule-based 構成）、または planning が誤ったレーンを前提に走行を開始してしまう（AI planner 構成）。これを解決するために「車両の現在位置からルートの始点として許容可能なレーンのリスト」を Autoware から取得する API を追加する。クライアントはこのリストの中から始点レーンを選んでルートを作成することが可能となる。
+
+この API が返すのは、車両が現在いるレーンではなく、ルートの始点の候補である。例えば車両が路肩にいる場合、路肩はルートに含められないため、車両がいる路肩ではなく、隣の車線を候補として返す（「路肩にいる場合の候補」を参照）。
 
 ## 要求
 
@@ -13,7 +15,7 @@
 
 ## 要件
 
-- R1: 現在の車両位置において、ルートの始点（現在レーン）として planning が許容するレーンのリストを取得できること。
+- R1: 現在の車両位置において、ルートの始点として planning が許容するレーンのリストを取得できること。
 - R2: このリストに含まれるレーンを始点としてルートを設定すれば、planning の各モジュールがそのレーンを現在レーンとして認識すること。
   - rule-based 構成では、認識が食い違うと走行を開始できない。
   - AI planner 構成では、認識が食い違っても走行開始は止まらず、誤ったレーンを前提に経路が生成される。
@@ -26,11 +28,11 @@
 
 ## インターフェース
 
-| 項目     | 内容                                             |
-| -------- | ------------------------------------------------ |
-| Name     | `/api/external/get/pose_lane_candidates`         |
-| DataType | `tier4_external_api_msgs/msg/PoseLaneCandidates` |
-| Behavior | Topic (2.0 Hz)                                   |
+| 項目     | 内容                                                   |
+| -------- | ------------------------------------------------------ |
+| Name     | `/api/external/get/route_start_lane_candidates`        |
+| DataType | `tier4_external_api_msgs/msg/RouteStartLaneCandidates` |
+| Behavior | Topic (2.0 Hz)                                         |
 
 ## データ型
 
@@ -111,7 +113,7 @@ int64[] ids                    # 許容可能な lanelet の ID（優先度の�
 > この章の制約は、この API ではなく `set_route` API の制約である。後で `set_route` の資料に移動する。
 
 - ルートには、始点レーン以外に、車両位置と重なる lanelet（2D、向きや高さは問わない）を含めないこと。
-  - Pose Lane Candidates API は高さで候補を絞るが、planning は高さを区別しない。そのため、候補に出ない高架上・高架下の lanelet もこの制約の対象になる（「判定基準」の「高さの判定」を参照）。
+  - Route Start Lane Candidates API は高さで候補を絞るが、planning は高さを区別しない。そのため、候補に出ない高架上・高架下の lanelet もこの制約の対象になる（「判定基準」の「高さの判定」を参照）。
 - ルートの始点レーン以外の preferred lanelet が、車両位置の近くを通らないこと。
   - diffusion_planner は、向きを見ずに、間引いた中心線の点との距離で始点を選ぶ。そのため、重なっていなくても近くを通る lanelet が始点として選ばれる可能性がある。
   - どこまで離れていればよいかの目安は、始点レーンの長さによって変わる（「走行開始前の現在レーン判定」を参照）。
@@ -180,7 +182,7 @@ int64[] ids                    # 許容可能な lanelet の ID（優先度の�
 そのため、API は S と L の両方を候補として配信し、クライアントがゴールに合わせて都合の良いレーンを選ぶ（Q3）。
 選ばなかったレーンはルートに含めないこと（「ルートに関する制約」を参照）。例えば、直進先のゴールに向けて S を選んだ場合、ルートに L を含めてはいけない。
 
-![交差点で直進レーンと左折レーンが重なる例](./pose-lane-candidates/intersection.drawio.svg)
+![交差点で直進レーンと左折レーンが重なる例](./route-start-lane-candidates/intersection.drawio.svg)
 
 ## 設計資料
 
@@ -413,6 +415,8 @@ trajectory_modifier / trajectory_selector / operation_mode_transition_manager
 
 - 基準位置
   - 自己位置専用とし、位置指定の拡張は行わない（Q4 の回答）。
+- 返す候補の意味
+  - 車両が現在いるレーンではなく、ルートの始点の候補を返す。車両が路肩にいる場合は、車両がいる路肩ではなく隣の車線を返すなど、両者は一致しないことがある。
 - 該当レーンが複数ある場合
   - 交差点内で lanelet が重なっている場合や、隣接レーンにまたがっている場合など。
   - 全候補を、中心線からの距離と角度に基づく優先度の高い順に配信する（「候補の順序」を参照）。付加情報は将来の拡張とする。
@@ -433,3 +437,4 @@ trajectory_modifier / trajectory_selector / operation_mode_transition_manager
 | 2026-12-09 | 判定条件から中心線からの距離を削除し、高さを追加。路肩にいる場合は、境界を共有する車線を候補とする仕様に変更。路肩に関する調査結果を設計資料に追記。 |
 | 2026-12-11 | 判定できない場合のために `available` を追加。Q5（車両の移動）は運用の問題のため削除。自己位置推定に関する制約を削除。ルートに関する制約を分割。      |
 | 2026-12-16 | Q1、Q2、Q3、Q6、Q7 の回答を記載。回答に伴い、配信周期の初期値、候補の順序に関する仕様を変更。                                                        |
+| 2026-12-16 | API の扱いを、現在のレーンではなくルートの始点の候補を返すものに変更。                                                                               |

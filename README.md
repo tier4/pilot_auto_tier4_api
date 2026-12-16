@@ -56,7 +56,7 @@ If the version is `v0.4.0`, it means version v0.4.0 or earlier.
 | v0.4.6  | service | [/api/external/set/interior_light](./doc/api/external/set/interior_light.md)                                   | [tier4_external_api_msgs/srv/SetSwitch](https://github.com/tier4/tier4_autoware_msgs/blob/tier4/universe/tier4_external_api_msgs/srv/SetSwitch.srv)                                             |
 | v0.4.6  | topic   | [/api/external/get/interior_light](./doc/api/external/get/interior_light.md)                                   | [tier4_external_api_msgs/msg/SwitchStatus](https://github.com/tier4/tier4_autoware_msgs/blob/tier4/universe/tier4_external_api_msgs/msg/SwitchStatus.msg)                                       |
 | v0.4.7  | topic   | [/api/external/get/hazard_alert](./doc/api/external/get/hazard_alert.md)                                       | [tier4_external_api_msgs/msg/HazardAlert](https://github.com/tier4/tier4_autoware_msgs/blob/tier4/universe/tier4_external_api_msgs/msg/HazardAlert.msg)                                         |
-| T.B.D.  | topic   | [/api/external/get/pose_lane_candidates](./doc/api/external/get/pose_lane_candidates.md)                       | [tier4_external_api_msgs/msg/PoseLaneCandidates](https://github.com/tier4/tier4_autoware_msgs/blob/tier4/universe/tier4_external_api_msgs/msg/PoseLaneCandidates.msg)                           |
+| T.B.D.  | topic   | [/api/external/get/route_start_lane_candidates](./doc/api/external/get/route_start_lane_candidates.md)         | [tier4_external_api_msgs/msg/RouteStartLaneCandidates](https://github.com/tier4/tier4_autoware_msgs/blob/tier4/universe/tier4_external_api_msgs/msg/RouteStartLaneCandidates.msg)               |
 
 ## Deprecated API
 
